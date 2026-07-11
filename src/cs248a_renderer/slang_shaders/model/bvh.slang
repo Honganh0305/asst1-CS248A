@@ -95,6 +95,53 @@ public struct BVH<T>
         HitStack<64> stack;
 
         // TODO: Student implementation starts here.
+        if (this.maxNodes == 0)
+            return hitResult;
+
+        stack.push(0);
+        while (!stack.isEmpty())
+        {
+            uint nodeIndex = stack.pop();
+            BVHNode node = this.nodes[nodeIndex];
+
+            float2 tRange = node.hit(ray);
+            bool boxHit = tRange.x <= tRange.y && tRange.y >= 0.0;
+            if (!boxHit)
+                continue;
+
+            if (hitResult.hasValue && tRange.x > hitResult.value.rayHitResult.t)
+                continue;
+
+            bool isLeaf = (node.left == -1) && (node.right == -1);
+            if (isLeaf)
+            {
+                for (int i = node.primLeft; i < node.primRight; i++)
+                {
+                    T prim = this.primitives[i];
+                    Optional<RayHitResult> primHit = prim.hit(ray);
+
+                    if (primHit.hasValue)
+                    {
+                        bool isCloser = !hitResult.hasValue || primHit.value.t < hitResult.value.rayHitResult.t;
+                        if (isCloser)
+                        {
+                            HitResult hr;
+                            hr.primitive = prim;
+                            hr.rayHitResult = primHit.value;
+                            hitResult = Optional<HitResult>(hr);
+                            ray.tRange.y = primHit.value.t;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                if (node.left != -1)
+                    stack.push((uint)node.left);
+                if (node.right != -1)
+                    stack.push((uint)node.right);
+            }
+        }
 
         // TODO: Student implementation ends here.
 

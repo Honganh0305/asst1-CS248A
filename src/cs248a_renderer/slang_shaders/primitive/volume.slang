@@ -25,7 +25,50 @@ public struct Volume
     public Optional<RayHitResult> hit(Ray ray, SharedTexture3DBuffer<float4> volumeTexBuf)
     {
         // TODO: Student implementation starts here.
+        float3 localOrigin = mul(this.invModelMatrix, float4(ray.origin, 1.0)).xyz;
+        float3 localDir = mul(this.invModelMatrix, float4(ray.direction, 0.0)).xyz;
 
+        float3 invDir = 1.0 / localDir;
+        float3 t0 = (this.bound.pMin - localOrigin) * invDir;
+        float3 t1 = (this.bound.pMax - localOrigin) * invDir;
+
+        float3 tSmall = min(t0, t1);
+        float3 tBig = max(t0, t1);
+
+        float tMin = max(max(tSmall.x, tSmall.y), tSmall.z);
+        float tMax = min(min(tBig.x, tBig.y), tBig.z);
+
+        if (tMin > tMax || tMax < ray.tRange.x)
+            return Optional<RayHitResult>();
+
+        float t = max(tMin, ray.tRange.x);
+        float tEnd = min(tMax, ray.tRange.y);
+
+        while (t < tEnd)
+        {
+            float3 pLocal = localOrigin + t * localDir;
+            float3 uvw = this.getUVW(pLocal);
+
+            float density = volumeTexBuf.trilinearSample(this.tex, uvw).w;
+            if (density > DENSITY_THRESHOLD)
+            {
+                float dx = volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal + float3(FINITE_DIFF_DELTA, 0, 0))).w
+                    - volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal - float3(FINITE_DIFF_DELTA, 0, 0))).w;
+                float dy = volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal + float3(0, FINITE_DIFF_DELTA, 0))).w
+                    - volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal - float3(0, FINITE_DIFF_DELTA, 0))).w;
+                float dz = volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal + float3(0, 0, FINITE_DIFF_DELTA))).w
+                    - volumeTexBuf.trilinearSample(this.tex, this.getUVW(pLocal - float3(0, 0, FINITE_DIFF_DELTA))).w;
+
+                float3 localNormal = -normalize(float3(dx, dy, dz));
+                float3 worldNormal = normalize(mul(localNormal, (float3x3)this.invModelMatrix));
+
+                RayHitResult result;
+                result.t = t;
+                result.normal = worldNormal;
+                return Optional<RayHitResult>(result);
+            }
+            t += STEP_SIZE;
+        }
         // TODO: Student implementation ends here.
 
         return Optional<RayHitResult>();

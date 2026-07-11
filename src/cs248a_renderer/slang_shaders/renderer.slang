@@ -44,7 +44,90 @@ public float4 sample(float2 uv, RendererUniform uniforms)
     RayHitResult result;
 
     // TODO: Student implementation starts here.
+    bool hitAnything = false;
+    float t = ray.tRange.x;
+    // for (uint step = 0; step < MAX_STEPS; step++)
+    // {
+    //    float3 p = ray.origin + t * ray.direction;
+    //   Tuple<float, float3> sdfResult = uniforms.sdfBuf.sample(p);
+    //    float dist = sdfResult._0;
+    //    if (dist < EPSILON)
+    //    {
+    //       result.t = t;
+    //        result.normal = sdfResult._1;
+    //        hitAnything = true;
+    //        break;
+    //    }
+    //    t += dist;
+    //    if (t > ray.tRange.y)
+    //        break;
+  //  }
+  //  if (!hitAnything)
+  //      return uniforms.ambientColor;
+    
 
+    // TODO: Student implementation starts here.
+    if (uniforms.useBVH)
+    {
+        Optional<BVH<Triangle>.HitResult> bvhResult = uniforms.bvh.hit(ray);
+        if (bvhResult.hasValue)
+        {
+            result = bvhResult.value.rayHitResult;
+            hitAnything = true;
+            ray.tRange.y = result.t;
+        }
+    }
+    else
+    {
+        for (uint i = 0; i < uniforms.triangleCount; i++)
+        {
+            Optional<RayHitResult> triResult = uniforms.triangleBuf[i].hit(ray);
+            if (triResult.hasValue)
+            {
+                result = triResult.value;
+                hitAnything = true;
+                ray.tRange.y = triResult.value.t;
+            }
+        }
+    }
+
+    for (uint i = 0; i < uniforms.volumeCount; i++)
+    {
+        Optional<RayHitResult> volResult = uniforms.volumeBuf[i].hit(ray, uniforms.volumeTexBuf);
+        if (volResult.hasValue)
+        {
+            bool isCloser = !hitAnything || volResult.value.t < result.t;
+            if (isCloser)
+            {
+                result = volResult.value;
+                hitAnything = true;
+                ray.tRange.y = result.t;
+            }
+        }
+    }
+
+    // Assignment 1 SDF sphere tracing (ray-sdf-intersection notebook)
+    // bool hitAnything = false;
+    // float t = ray.tRange.x;
+    // for (uint step = 0; step < MAX_STEPS; step++)
+    // {
+    //     float3 p = ray.origin + t * ray.direction;
+    //     Tuple<float, float3> sdfResult = uniforms.sdfBuf.sample(p);
+    //     float dist = sdfResult._0;
+    //     if (dist < EPSILON)
+    //     {
+    //         result.t = t;
+    //         result.normal = sdfResult._1;
+    //         hitAnything = true;
+    //         break;
+    //     }
+    //     t += dist;
+    //     if (t > ray.tRange.y)
+    //         break;
+    // }
+
+    if (!hitAnything)
+        return uniforms.ambientColor;
     // TODO: Student implementation ends here.
 
     if (uniforms.renderDepth)
@@ -75,10 +158,24 @@ public float4 sample(float2 uv, RendererUniform uniforms)
 public float4 render(uint2 tid, RendererUniform uniforms)
 {
     // TODO: Student implementation starts here.
+    uint sqrtSpp = uniforms.sqrtSpp;
+    if (sqrtSpp <= 1)
+    {
+        float2 uv = (float2(tid) + 0.5) / float2(uniforms.camera.canvasSize);
+        return sample(uv, uniforms);
+    }
 
-    // Basic version: no supersampling.
-    float2 uv = (float2(tid) + 0.5) / float2(uniforms.camera.canvasSize);
-    return sample(uv, uniforms);
-
+    float4 colorSum = float4(0.0);
+    float spp = float(sqrtSpp * sqrtSpp);
+    for (uint j = 0; j < sqrtSpp; j++)
+    {
+        for (uint i = 0; i < sqrtSpp; i++)
+        {
+            float2 uv = (float2(tid) + (float2(float(i), float(j)) + 0.5) / float(sqrtSpp))
+                / float2(uniforms.camera.canvasSize);
+            colorSum += sample(uv, uniforms);
+        }
+    }
+    return colorSum / spp;
     // TODO: Student implementation ends here.
 }

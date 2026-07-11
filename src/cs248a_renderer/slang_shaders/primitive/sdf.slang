@@ -96,18 +96,17 @@ public struct SphereSDF : ISDF
     public float sdf(float3 point)
     {
         // TODO: Student implementation starts here.
-
-        return 0.0;
-
+        float3 localPoint = mul(this.invModelMatrix, float4(point, 1.0)).xyz;
+        return length(localPoint - this.center) - this.radius;
         // TODO: Student implementation ends here.
     }
 
     public float3 normal(float3 point)
     {
         // TODO: Student implementation starts here.
-
-        return float3(0.0);
-
+        float3 localPoint = mul(this.invModelMatrix, float4(point, 1.0)).xyz;
+        float3 localNormal = normalize(localPoint - this.center);
+        return normalize(mul(localNormal, (float3x3)this.invModelMatrix));
         // TODO: Student implementation ends here.
     }
 }
@@ -121,18 +120,30 @@ public struct CubeSDF : ISDF
     public float sdf(float3 point)
     {
         // TODO: Student implementation starts here.
-
-        return 0.0;
-
+        float3 localPoint = mul(this.invModelMatrix, float4(point, 1.0)).xyz;
+        float3 halfExtents = this.size * 0.5;
+        float3 q = abs(localPoint) - halfExtents;
+        return length(max(q, float3(0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
         // TODO: Student implementation ends here.
     }
 
     public float3 normal(float3 point)
     {
         // TODO: Student implementation starts here.
+        float3 localPoint = mul(this.invModelMatrix, float4(point, 1.0)).xyz;
+        float3 halfExtents = this.size * 0.5;
+        float3 d = abs(localPoint) - halfExtents;
+        float3 s = sign(localPoint);
 
-        return float3(0.0);
+        float3 localNormal;
+        if (d.x > d.y && d.x > d.z)
+            localNormal = s.x * float3(1, 0, 0);
+        else if (d.y > d.z)
+            localNormal = s.y * float3(0, 1, 0);
+        else
+            localNormal = s.z * float3(0, 0, 1);
 
+        return normalize(mul(localNormal, (float3x3)this.invModelMatrix));
         // TODO: Student implementation ends here.
     }
 }

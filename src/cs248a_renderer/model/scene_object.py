@@ -31,9 +31,12 @@ class SceneObject:
         :return: The 4x4 world transform matrix.
         """
         # TODO: Student implementation starts here.
-
-        return self.transform.get_matrix()
-
+        world_matrix = self.transform.get_matrix()
+        current = self.parent
+        while current is not None:
+            world_matrix = current.transform.get_matrix() * world_matrix
+            current = current.parent
+        return world_matrix
         # TODO: Student implementation ends here.
 
     def desc(self, depth: int = 0) -> str:

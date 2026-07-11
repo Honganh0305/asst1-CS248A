@@ -19,9 +19,12 @@ public struct Camera
     public Ray generateRay(float2 uv)
     {
         // TODO: Student implementation starts here.
+        float2 pixelCoord = (uv - float2(0.5)) * float2(this.canvasSize);
+        float3 viewOrigin = float3(0.0, 0.0, 0.0);
+        float3 viewDir = float3(pixelCoord.x, pixelCoord.y, -this.focalLength);
 
-        return Ray(float3(0.0), float3(0.0));
-
+        Ray camRay = Ray(viewOrigin, viewDir);
+        return camRay.transform(this.invViewMatrix);
         // TODO: Student implementation ends here.
     }
 }
